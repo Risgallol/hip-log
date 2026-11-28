@@ -1,5 +1,5 @@
 import type { HipDB } from './db';
-import type { Entry, Exercise, HipFeel, WatchTag } from './types';
+import type { Entry, Exercise, HipFeel, RoutineItem, WatchTag } from './types';
 import { parseDose, parseLoad, parseRange } from '../lib/parse';
 import { buildRunProgram } from '../lib/run';
 
@@ -292,6 +292,20 @@ async function migrateData(db: HipDB): Promise<void> {
     if (!r.sessionType) r.sessionType = 'physio';
   });
 
+  // Routine items get default sets/reps parsed from the prescribed dose.
+  await db.routines.toCollection().modify((r) => {
+    r.items = r.items.map((it) => (it.sets === undefined && it.reps === undefined ? { ...it, ...splitDose(it.dose) } : it));
+  });
+
+  // v1 routine logs stored only skipped ids; convert to explicit per-item state.
+  const routinesById = new Map((await db.routines.toArray()).map((r) => [r.id!, r]));
+  await db.routineLogs.toCollection().modify((l) => {
+    if (l.items) return;
+    const r = routinesById.get(l.routineId);
+    l.items = (r?.items ?? []).map((it) => ({ exerciseId: it.exerciseId, done: !(l.skipped ?? []).includes(it.exerciseId), sets: it.sets, reps: it.reps }));
+    delete l.skipped;
+  });
+
   // Renamed at Augustin's request (2026-11-28).
   const renames: Array<[from: string, to: string]> = [['Loaded big toe extension — with dorsiflexion', 'Flexed toe dorsiflexion']];
   for (const [from, to] of renames) {
@@ -324,4 +338,11 @@ async function migrateData(db: HipDB): Promise<void> {
     }
     await db.routines.add({ name: MORNING_ROUTINE_NAME, sessionType: 'morning', items });
   }
+}
+
+/** "2×8 each side" → {sets: "2", reps: "8 each side"}; "1 × 1 min" → {sets: "1", reps: "1 min"}. */
+export function splitDose(dose: string): Pick<RoutineItem, 'sets' | 'reps'> {
+  const m = dose.trim().match(/^(\d+(?:\s*[–-]\s*\d+)?)\s*[×x]\s*(.+)$/i);
+  if (m) return { sets: m[1].replace(/\s/g, ''), reps: m[2].trim() };
+  return dose.trim() ? { reps: dose.trim() } : {};
 }

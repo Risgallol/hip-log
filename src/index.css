@@ -87,3 +87,9 @@ button.link.left { color: var(--fg); }
 .tabs button { flex: 1; max-width: 128px; border: none; background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--fg-muted); padding: 8px 0; }
 .tabs button span { font-size: 1.1rem; }
 .tabs button.on { color: var(--accent); font-weight: 600; }
+.routine-item { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.routine-item:last-child { border-bottom: none; }
+.dose-inputs { padding-left: 26px; }
+.dose-inputs input { padding: 6px 8px; font-size: 0.9rem; }
+.dose-inputs input:first-child { width: 72px; flex: none; }
+.card > .row.between > button { white-space: nowrap; flex: none; }

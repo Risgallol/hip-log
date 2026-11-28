@@ -62,3 +62,27 @@ describe('migration from v1 data', () => {
     expect(await db.exercises.count()).toBe(89);
   });
 });
+
+describe('routine sets/reps', () => {
+  it('splits prescribed doses into default sets and reps', async () => {
+    const { splitDose } = await import('../db/seed');
+    expect(splitDose('2×8 each side')).toEqual({ sets: '2', reps: '8 each side' });
+    expect(splitDose('1 × 1 min')).toEqual({ sets: '1', reps: '1 min' });
+    expect(splitDose('1×15')).toEqual({ sets: '1', reps: '15' });
+    expect(splitDose('')).toEqual({});
+  });
+
+  it('migrates v1 routine logs (skipped ids) to per-item state', async () => {
+    const db = new HipDB('test-routine-log');
+    await ensureSeeded(db);
+    const physio = (await db.routines.toArray()).find((r) => r.sessionType === 'physio')!;
+    expect(physio.items[0]).toMatchObject({ sets: '1', reps: '15' });
+    const skippedId = physio.items[1].exerciseId;
+    await db.routineLogs.add({ sessionId: 1, routineId: physio.id!, skipped: [skippedId] } as never);
+    await ensureSeeded(db);
+    const log = (await db.routineLogs.toArray())[0];
+    expect(log.skipped).toBeUndefined();
+    expect(log.items).toHaveLength(7);
+    expect(log.items.filter((i) => !i.done).map((i) => i.exerciseId)).toEqual([skippedId]);
+  });
+});

@@ -85,8 +85,20 @@ export interface Entry {
 
 export interface RoutineItem {
   exerciseId: number;
+  /** Prescribed dose as written by the physio, e.g. "2×8 each side". */
   dose: string;
+  /** Default sets / reps pre-filled in each log; editable ("Save as default"). */
+  sets?: string;
+  reps?: string;
   cues?: string;
+}
+
+/** What was actually done for one routine item in one session. */
+export interface RoutineLogItem {
+  exerciseId: number;
+  done: boolean;
+  sets?: string;
+  reps?: string;
 }
 
 /** A template ticked off in one go (e.g. the physio pre-workout routine). */
@@ -102,8 +114,9 @@ export interface RoutineLog {
   id?: number;
   sessionId: number;
   routineId: number;
-  /** Exercise ids that were skipped. Everything else counts as done. */
-  skipped: number[];
+  items: RoutineLogItem[];
+  /** v1 field: skipped exercise ids. Migrated to `items` on start. */
+  skipped?: number[];
   notes?: string;
 }
 
