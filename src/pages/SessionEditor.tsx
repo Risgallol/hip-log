@@ -37,7 +37,7 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
         <Chips<SessionType> options={[...SESSION_TYPES]} value={session.types} onChange={(types) => update({ types })} />
       </section>
 
-      {session.types.includes('physio') && <RoutinePanel sessionId={sessionId} />}
+      <RoutinePanel sessionId={sessionId} types={session.types} />
       {session.types.includes('run') && <RunPanel sessionId={sessionId} date={session.date} />}
       <EntriesPanel sessionId={sessionId} />
 
@@ -56,7 +56,7 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
 }
 
 /** Physio routine: one tap logs the whole thing; untick what you skipped. */
-function RoutinePanel({ sessionId }: { sessionId: number }) {
+function RoutinePanel({ sessionId, types }: { sessionId: number; types: SessionType[] }) {
   const routines = useLiveQuery(() => db.routines.toArray());
   const logs = useLiveQuery(() => db.routineLogs.where('sessionId').equals(sessionId).toArray(), [sessionId]);
   const exercises = useLiveQuery(() => db.exercises.toArray());
@@ -65,7 +65,7 @@ function RoutinePanel({ sessionId }: { sessionId: number }) {
 
   return (
     <>
-      {routines.map((r) => {
+      {routines.filter((r) => types.includes(r.sessionType)).map((r) => {
         const log = logs.find((l) => l.routineId === r.id);
         return (
           <section key={r.id} className="card">
@@ -99,7 +99,7 @@ function RoutinePanel({ sessionId }: { sessionId: number }) {
                         }
                       />
                       <span>
-                        {exName(it.exerciseId)} <span className="muted">· {it.dose}</span>
+                        {exName(it.exerciseId)} {it.dose && <span className="muted">· {it.dose}</span>}
                         {it.cues && <span className="small muted block">{it.cues}</span>}
                       </span>
                     </label>

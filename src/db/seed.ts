@@ -198,10 +198,15 @@ const SESSIONS: Array<{ date: string; rows: SeedRow[] }> = [
 
 export const PHYSIO_ROUTINE_NAME = 'Physio pre-workout routine';
 
-/** Seeds an empty database. Safe to call on every start. */
+/** Seeds an empty database, then applies data migrations. Safe to call on every start. */
 export async function ensureSeeded(db: HipDB): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
-    if ((await db.exercises.count()) > 0) return;
+    if ((await db.exercises.count()) === 0) await seedBase(db);
+    await migrateData(db);
+  });
+}
+
+async function seedBase(db: HipDB): Promise<void> {
 
     const catIds = new Map<string, number>();
     for (const name of CATEGORIES) catIds.set(name, (await db.categories.add({ name })) as number);
@@ -229,6 +234,7 @@ export async function ensureSeeded(db: HipDB): Promise<void> {
 
     await db.routines.add({
       name: PHYSIO_ROUTINE_NAME,
+      sessionType: 'physio',
       items: PHYSIO.map((p) => ({ exerciseId: exIds.get(p.name)!, dose: p.dose, cues: p.cues })),
     });
 
@@ -255,5 +261,61 @@ export async function ensureSeeded(db: HipDB): Promise<void> {
       });
       await db.entries.bulkAdd(entries);
     }
+}
+
+export const MORNING_ROUTINE_NAME = 'Morning foot routine';
+
+/** New exercises the morning routine needs (the rest already exist in the library). */
+const MORNING_NEW: ExSeed[] = [
+  { name: 'Flexed-toe dorsiflexion', cats: ['Ankle dorsiflexion', 'Foot'] },
+  { name: 'Banded toe yoga', variantOf: 'Big toe extension', cats: ['Foot'], equip: B, cues: 'Alternate lifting the big toe and the other toes' },
+  { name: 'Glute bridge — feet on wall', variantOf: 'Glute bridge', perSide: false, cues: 'Feet on wall, hips up and down' },
+];
+
+/** Order as Augustin does it, mapped to library names. */
+const MORNING_ITEMS = [
+  'Flexed-toe dorsiflexion',
+  'Wall-leaning peroneal isometrics', // "side peroneal stand"
+  'Calf raises — with heel squeeze', // "calf raise with ball"
+  'Towel toe crunches', // "towel scrunch"
+  'Banded toe yoga',
+  'Big toe press', // "big toe press down"
+  'Glute bridge — feet on wall', // "feet on wall hip up and down"
+];
+
+/**
+ * Idempotent data changes for databases seeded by an earlier version.
+ * Each step checks before writing, so it can run on every start.
+ */
+async function migrateData(db: HipDB): Promise<void> {
+  // v1 routines had no sessionType: they were all the physio routine.
+  await db.routines.toCollection().modify((r) => {
+    if (!r.sessionType) r.sessionType = 'physio';
   });
+
+  // Morning foot routine (added 2026-11-28).
+  if (!(await db.routines.where('name').equals(MORNING_ROUTINE_NAME).first())) {
+    const cats = new Map((await db.categories.toArray()).map((c) => [c.name, c.id!]));
+    const equip = new Map((await db.equipment.toArray()).map((e) => [e.name, e.id!]));
+    const byName = async (name: string) => db.exercises.where('name').equals(name).first();
+    for (const s of MORNING_NEW) {
+      if (await byName(s.name)) continue;
+      const parent = s.variantOf ? await byName(s.variantOf) : undefined;
+      await db.exercises.add({
+        name: s.name,
+        variantOf: parent?.id,
+        categoryIds: (s.cats ?? []).map((c) => cats.get(c)).filter((x): x is number => x !== undefined),
+        equipmentIds: (s.equip ?? []).map((e) => equip.get(e)).filter((x): x is number => x !== undefined),
+        perSide: s.perSide ?? parent?.perSide ?? true,
+        watchTags: s.tags ?? [],
+        cues: s.cues,
+      });
+    }
+    const items = [];
+    for (const name of MORNING_ITEMS) {
+      const ex = await byName(name);
+      if (ex) items.push({ exerciseId: ex.id!, dose: '', cues: ex.cues });
+    }
+    await db.routines.add({ name: MORNING_ROUTINE_NAME, sessionType: 'morning', items });
+  }
 }
