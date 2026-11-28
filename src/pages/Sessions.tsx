@@ -38,7 +38,7 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
           const avg = feels.length ? feels.reduce((a, b) => a + b, 0) / feels.length : undefined;
           const worst = feels.length ? (Math.min(...feels) as HipFeel) : undefined;
           const run = runLogs?.find((r) => r.sessionId === s.id);
-          const routine = routineLogs?.find((r) => r.sessionId === s.id);
+          const routines = routineLogs?.filter((r) => r.sessionId === s.id && r.items?.some((i) => i.done)) ?? [];
           return (
             <li key={s.id} className="card clickable" onClick={() => onOpen(s.id!)}>
               <div className="row between">
@@ -59,7 +59,10 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
                   </span>
                 )}
                 {worst !== undefined && worst <= 2 && <FeelBadge value={worst} />}
-                {routine && <span>routine ✓{routine.skipped.length ? ` (${routine.skipped.length} skipped)` : ''}</span>}
+                {routines.map((r) => {
+                  const done = r.items.filter((i) => i.done).length;
+                  return <span key={r.id}>routine {done === r.items.length ? '✓' : `${done}/${r.items.length}`}</span>;
+                })}
                 {run && <span>run #{run.step}{run.symptoms ? ' ⚠︎' : ''}</span>}
                 {s.hipFeelNextDay && (
                   <span>

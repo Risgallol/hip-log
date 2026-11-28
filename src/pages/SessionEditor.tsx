@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import type { Entry, Exercise, HipFeel, PainLocation, Session, SessionType } from '../db/types';
+import type { Entry, Exercise, HipFeel, PainLocation, Routine, RoutineLog, RoutineLogItem, Session, SessionType } from '../db/types';
 import { parseDose, parseLoad, parseRange } from '../lib/parse';
 import { formatEntry } from '../lib/data';
 import { stepLabel, stepTotalMin, suggestNextStep } from '../lib/run';
@@ -55,7 +55,10 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
   );
 }
 
-/** Physio routine: one tap logs the whole thing; untick what you skipped. */
+/**
+ * Routines (physio, morning): tick items one by one or all at once, and adjust
+ * sets / reps for this session. Defaults come from the routine template.
+ */
 function RoutinePanel({ sessionId, types }: { sessionId: number; types: SessionType[] }) {
   const routines = useLiveQuery(() => db.routines.toArray());
   const logs = useLiveQuery(() => db.routineLogs.where('sessionId').equals(sessionId).toArray(), [sessionId]);
@@ -63,55 +66,105 @@ function RoutinePanel({ sessionId, types }: { sessionId: number; types: SessionT
   if (!routines || !logs || !exercises) return null;
   const exName = (id: number) => exercises.find((x) => x.id === id)?.name ?? '?';
 
+  /** Log state for every template item, falling back to the template's defaults. */
+  const itemsFor = (r: Routine, log?: RoutineLog): RoutineLogItem[] =>
+    r.items.map((it) => log?.items.find((x) => x.exerciseId === it.exerciseId) ?? { exerciseId: it.exerciseId, done: false, sets: it.sets, reps: it.reps });
+
+  /**
+   * Creates the log on first touch, so a single checkbox works without a "start" step.
+   * Re-reads the log inside a transaction so quick taps can't create duplicates.
+   */
+  const write = (r: Routine, change: (items: RoutineLogItem[]) => RoutineLogItem[]) =>
+    db.transaction('rw', db.routineLogs, async () => {
+      const log = await db.routineLogs.where('sessionId').equals(sessionId).filter((l) => l.routineId === r.id).first();
+      const items = change(itemsFor(r, log));
+      if (log) await db.routineLogs.update(log.id!, { items });
+      else await db.routineLogs.add({ sessionId, routineId: r.id!, items });
+    });
+
   return (
     <>
-      {routines.filter((r) => types.includes(r.sessionType)).map((r) => {
-        const log = logs.find((l) => l.routineId === r.id);
-        return (
-          <section key={r.id} className="card">
-            <div className="row between">
-              <h3>{r.name}</h3>
-              {log ? (
-                <button className="link small" onClick={() => db.routineLogs.delete(log.id!)}>
-                  Undo
-                </button>
-              ) : (
-                <button className="primary" onClick={() => db.routineLogs.add({ sessionId, routineId: r.id!, skipped: [] })}>
-                  Done ✓
+      {routines
+        .filter((r) => types.includes(r.sessionType))
+        .map((r) => {
+          const log = logs.find((l) => l.routineId === r.id);
+          const items = itemsFor(r, log);
+          const patch = (exerciseId: number, p: Partial<RoutineLogItem>) => write(r, (cur) => cur.map((x) => (x.exerciseId === exerciseId ? { ...x, ...p } : x)));
+          const doneCount = items.filter((x) => x.done).length;
+          const differsFromDefault = r.items.some((it, i) => (items[i].sets ?? '') !== (it.sets ?? '') || (items[i].reps ?? '') !== (it.reps ?? ''));
+          return (
+            <section key={r.id} className="card">
+              <div className="row between">
+                <h3>
+                  {r.name} <span className="muted small">{doneCount}/{items.length}</span>
+                </h3>
+                {doneCount < items.length ? (
+                  <button className="primary" onClick={() => write(r, (cur) => cur.map((x) => ({ ...x, done: true })))}>
+                    All done ✓
+                  </button>
+                ) : (
+                  <button className="link small" onClick={() => write(r, (cur) => cur.map((x) => ({ ...x, done: false })))}>
+                    Untick all
+                  </button>
+                )}
+              </div>
+              <ul className="checklist">
+                {r.items.map((it, i) => {
+                  const li = items[i];
+                  return (
+                    <li key={it.exerciseId} className="routine-item">
+                      <label className="row gap-s top">
+                        <input type="checkbox" checked={li.done} onChange={() => patch(it.exerciseId, { done: !li.done })} />
+                        <span>
+                          {exName(it.exerciseId)}
+                          {it.cues && <span className="small muted block">{it.cues}</span>}
+                        </span>
+                      </label>
+                      <div className="row gap-s dose-inputs">
+                        <CommitInput label="Sets" value={li.sets ?? ''} placeholder="sets" onCommit={(sets) => patch(it.exerciseId, { sets })} />
+                        <span className="muted">×</span>
+                        <CommitInput label="Reps or hold" value={li.reps ?? ''} placeholder="reps / hold" onCommit={(reps) => patch(it.exerciseId, { reps })} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {log && differsFromDefault && (
+                <button
+                  className="link small"
+                  onClick={() => db.routines.update(r.id!, { items: r.items.map((it, i) => ({ ...it, sets: items[i].sets, reps: items[i].reps })) })}
+                >
+                  Save these sets/reps as the new defaults
                 </button>
               )}
-            </div>
-            <ul className="checklist">
-              {r.items.map((it) => {
-                const done = log ? !log.skipped.includes(it.exerciseId) : false;
-                return (
-                  <li key={it.exerciseId}>
-                    <label className="row gap-s top">
-                      <input
-                        type="checkbox"
-                        checked={done}
-                        disabled={!log}
-                        onChange={() =>
-                          log &&
-                          db.routineLogs.update(log.id!, {
-                            skipped: done ? [...log.skipped, it.exerciseId] : log.skipped.filter((x) => x !== it.exerciseId),
-                          })
-                        }
-                      />
-                      <span>
-                        {exName(it.exerciseId)} {it.dose && <span className="muted">· {it.dose}</span>}
-                        {it.cues && <span className="small muted block">{it.cues}</span>}
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            {log && <input value={log.notes ?? ''} placeholder="Routine notes" onChange={(e) => db.routineLogs.update(log.id!, { notes: e.target.value })} />}
-          </section>
-        );
-      })}
+              {log && <input value={log.notes ?? ''} placeholder="Routine notes" onChange={(e) => db.routineLogs.update(log.id!, { notes: e.target.value })} />}
+            </section>
+          );
+        })}
     </>
+  );
+}
+
+/** Text input that keeps local state while typing and saves on blur, so async DB writes can't eat keystrokes. */
+function CommitInput({ value, onCommit, label, placeholder }: { value: string; onCommit: (v: string) => void; label: string; placeholder?: string }) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const shown = focused ? text : value;
+  return (
+    <input
+      aria-label={label}
+      value={shown}
+      placeholder={placeholder}
+      onFocus={() => {
+        setText(value);
+        setFocused(true);
+      }}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        if (text !== value) onCommit(text);
+      }}
+    />
   );
 }
 
