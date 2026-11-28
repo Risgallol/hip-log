@@ -118,7 +118,7 @@ const LIBRARY: ExSeed[] = [
   { name: 'Lower back release', ...RELEASE, equip: ['Foam roller'], perSide: false },
 
   { name: 'Wall-leaning peroneal isometrics', cats: ['Ankle dorsiflexion'] },
-  { name: 'Loaded big toe extension — with dorsiflexion', cats: ['Ankle dorsiflexion'] },
+  { name: 'Flexed toe dorsiflexion', cats: ['Ankle dorsiflexion'] }, // was "Loaded big toe extension — with dorsiflexion"
   { name: 'Soleus slouch', cats: ['Ankle dorsiflexion'] },
   { name: 'Dorsiflexion end-range activation', cats: ['Ankle dorsiflexion'] },
   { name: 'Single-leg anterior reach', cats: ['Ankle dorsiflexion'] },
@@ -267,14 +267,13 @@ export const MORNING_ROUTINE_NAME = 'Morning foot routine';
 
 /** New exercises the morning routine needs (the rest already exist in the library). */
 const MORNING_NEW: ExSeed[] = [
-  { name: 'Flexed-toe dorsiflexion', cats: ['Ankle dorsiflexion', 'Foot'] },
   { name: 'Banded toe yoga', variantOf: 'Big toe extension', cats: ['Foot'], equip: B, cues: 'Alternate lifting the big toe and the other toes' },
   { name: 'Hip hike — feet on wall', cats: ['Core / pelvic stability', 'Abduction'], perSide: false, cues: 'Lying with feet on wall; alternate hiking one side of the pelvis up while the other drops' },
 ];
 
 /** Order as Augustin does it, mapped to library names. */
 const MORNING_ITEMS = [
-  'Flexed-toe dorsiflexion',
+  'Flexed toe dorsiflexion',
   'Wall-leaning peroneal isometrics', // "side peroneal stand"
   'Calf raises — with heel squeeze', // "calf raise with ball"
   'Towel toe crunches', // "towel scrunch"
@@ -292,6 +291,13 @@ async function migrateData(db: HipDB): Promise<void> {
   await db.routines.toCollection().modify((r) => {
     if (!r.sessionType) r.sessionType = 'physio';
   });
+
+  // Renamed at Augustin's request (2026-11-28).
+  const renames: Array<[from: string, to: string]> = [['Loaded big toe extension — with dorsiflexion', 'Flexed toe dorsiflexion']];
+  for (const [from, to] of renames) {
+    const old = await db.exercises.where('name').equals(from).first();
+    if (old && !(await db.exercises.where('name').equals(to).first())) await db.exercises.update(old.id!, { name: to });
+  }
 
   // Morning foot routine (added 2026-11-28).
   if (!(await db.routines.where('name').equals(MORNING_ROUTINE_NAME).first())) {

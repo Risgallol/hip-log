@@ -11,8 +11,8 @@ describe('seed', () => {
     await ensureSeeded(db);
     expect(await db.categories.count()).toBe(14);
     // 63 library (Clamshell once) + 17 gym + 7 physio
-    // + 3 new for the morning routine
-    expect(await db.exercises.count()).toBe(90);
+    // + 2 new for the morning routine
+    expect(await db.exercises.count()).toBe(89);
     expect(await db.sessions.count()).toBe(2);
     expect(await db.entries.count()).toBe(18);
     expect(await db.runSteps.count()).toBe(40);
@@ -40,7 +40,7 @@ describe('seed', () => {
     const b = new HipDB('test-b');
     await importJSON(b, json);
     expect(await b.entries.count()).toBe(18);
-    expect(await b.exercises.count()).toBe(90);
+    expect(await b.exercises.count()).toBe(89);
   });
 });
 
@@ -50,12 +50,15 @@ describe('migration from v1 data', () => {
     await ensureSeeded(db);
     // Simulate a v1 database: no morning routine, physio routine without sessionType.
     await db.routines.where('name').equals('Morning foot routine').delete();
+    await db.exercises.where('name').equals('Flexed toe dorsiflexion').modify({ name: 'Loaded big toe extension — with dorsiflexion' });
     await db.routines.toCollection().modify((r) => {
       delete (r as { sessionType?: string }).sessionType;
     });
     await ensureSeeded(db);
     const routines = await db.routines.toArray();
     expect(routines.map((r) => r.sessionType).sort()).toEqual(['morning', 'physio']);
-    expect(await db.exercises.count()).toBe(90);
+    expect(await db.exercises.where('name').equals('Flexed toe dorsiflexion').count()).toBe(1);
+    expect(await db.exercises.where('name').equals('Loaded big toe extension — with dorsiflexion').count()).toBe(0);
+    expect(await db.exercises.count()).toBe(89);
   });
 });
