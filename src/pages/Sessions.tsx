@@ -12,9 +12,8 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
   const runLogs = useLiveQuery(() => db.runLogs.toArray());
   const routineLogs = useLiveQuery(() => db.routineLogs.toArray());
 
-  async function create() {
-    // Default types: physio routine is done before every workout.
-    const id = (await db.sessions.add({ date: todayISO(), types: ['physio', 'gym'] })) as number;
+  async function create(types: SessionType[]) {
+    const id = (await db.sessions.add({ date: todayISO(), types })) as number;
     onOpen(id);
   }
 
@@ -22,9 +21,15 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
 
   return (
     <div className="page">
-      <button className="primary block" onClick={create}>
-        + New session
-      </button>
+      <div className="row gap">
+        {/* Default workout: physio routine is done before every workout. */}
+        <button className="primary block" onClick={() => create(['physio', 'gym'])}>
+          + Workout
+        </button>
+        <button className="block" onClick={() => create(['morning'])}>
+          + Morning routine
+        </button>
+      </div>
       {sessions.length === 0 && <p className="muted">No sessions yet.</p>}
       <ul className="list">
         {sessions.map((s) => {
