@@ -269,7 +269,7 @@ export const MORNING_ROUTINE_NAME = 'Morning foot routine';
 const MORNING_NEW: ExSeed[] = [
   { name: 'Flexed-toe dorsiflexion', cats: ['Ankle dorsiflexion', 'Foot'] },
   { name: 'Banded toe yoga', variantOf: 'Big toe extension', cats: ['Foot'], equip: B, cues: 'Alternate lifting the big toe and the other toes' },
-  { name: 'Glute bridge — feet on wall', variantOf: 'Glute bridge', perSide: false, cues: 'Feet on wall, hips up and down' },
+  { name: 'Hip hike — feet on wall', cats: ['Core / pelvic stability', 'Abduction'], perSide: false, cues: 'Lying with feet on wall; alternate hiking one side of the pelvis up while the other drops' },
 ];
 
 /** Order as Augustin does it, mapped to library names. */
@@ -280,7 +280,7 @@ const MORNING_ITEMS = [
   'Towel toe crunches', // "towel scrunch"
   'Banded toe yoga',
   'Big toe press', // "big toe press down"
-  'Glute bridge — feet on wall', // "feet on wall hip up and down"
+  'Hip hike — feet on wall', // "feet on wall hip up and down"
 ];
 
 /**
