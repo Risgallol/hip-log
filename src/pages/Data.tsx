@@ -42,6 +42,19 @@ export function DataPage() {
         <button onClick={async () => download(`hip-log-entries-${todayISO()}.csv`, await exportEntriesCSV(db), 'text/csv')}>Export entries (CSV)</button>
       </section>
       <section className="card stack">
+        <h3>App version</h3>
+        <p className="small muted">Built {__BUILD_ID__}. The app checks for updates each time you open it and reloads itself when one is ready.</p>
+        <button
+          onClick={async () => {
+            const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+            await Promise.all(regs.map((r) => r.update().catch(() => {})));
+            location.reload();
+          }}
+        >
+          Check for update now
+        </button>
+      </section>
+      <section className="card stack">
         <h3>Storage</h3>
         <p className="small muted">
           {persisted === true

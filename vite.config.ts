@@ -5,12 +5,19 @@ import { VitePWA } from 'vite-plugin-pwa';
 // BASE_PATH is set by the GitHub Pages workflow (the site lives at /hip-log/).
 const base = process.env.BASE_PATH ?? '/';
 
+// Shown in Data so you can tell which version the phone is running.
+const buildId = new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+
 export default defineConfig({
   base,
+  define: { __BUILD_ID__: JSON.stringify(buildId) },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // We register in main.tsx ourselves so we can check for updates on every app open.
+      injectRegister: false,
+      workbox: { clientsClaim: true, skipWaiting: true, cleanupOutdatedCaches: true },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Hip log',
