@@ -28,6 +28,11 @@ export function stepLabel(s: RunProgramStep): string {
   return `${s.reps}× (${s.runMin}′ R / ${s.walkMin}′ W)`;
 }
 
+/** Prescribed running time (minutes), excluding walk breaks and the 5-min walks. */
+export function stepRunMin(s: RunProgramStep): number {
+  return s.continuousMin ?? (s.reps ?? 0) * (s.runMin ?? 0);
+}
+
 /** Total time including the 5-min walk at start and end. */
 export function stepTotalMin(s: RunProgramStep): number {
   const core = s.continuousMin ?? (s.reps ?? 0) * ((s.runMin ?? 0) + (s.walkMin ?? 0));

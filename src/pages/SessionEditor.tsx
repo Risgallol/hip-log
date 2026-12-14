@@ -4,13 +4,19 @@ import { db } from '../db/db';
 import type { Entry, Exercise, HipFeel, PainLocation, Routine, RoutineLog, RoutineLogItem, Session, SessionType } from '../db/types';
 import { parseDose, parseLoad, parseRange } from '../lib/parse';
 import { formatEntry } from '../lib/data';
-import { stepLabel, stepTotalMin, suggestNextStep } from '../lib/run';
+import { stepLabel, stepRunMin, stepTotalMin, suggestNextStep } from '../lib/run';
 import { Chips, ExercisePicker, FeelBadge, FeelPicker, PAIN_LOCATIONS, SESSION_TYPES } from '../components/ui';
 
 export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack: () => void }) {
   const session = useLiveQuery(() => db.sessions.get(sessionId), [sessionId]);
   if (!session) return null;
   const update = (patch: Partial<Session>) => db.sessions.update(sessionId, patch);
+
+  /** Ticking Run creates the run log straight away, so a run session always has run data. */
+  async function setTypes(types: SessionType[]) {
+    await update({ types });
+    if (types.includes('run') && !session!.types.includes('run')) await ensureRunLog(sessionId, session!.date);
+  }
 
   async function remove() {
     if (!confirm('Delete this session and everything logged in it?')) return;
@@ -34,7 +40,13 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
           <input type="date" value={session.date} onChange={(e) => e.target.value && update({ date: e.target.value })} />
         </label>
         <div className="label">What did this session include?</div>
-        <Chips<SessionType> options={[...SESSION_TYPES]} value={session.types} onChange={(types) => update({ types })} />
+        <Chips<SessionType> options={[...SESSION_TYPES]} value={session.types} onChange={setTypes} />
+      </section>
+
+      <section className="card">
+        <h3>Hip feel this session</h3>
+        <p className="small muted">One tap for the whole session. Rate single exercises only when one stands out.</p>
+        <FeelPicker value={session.hipFeel} onChange={(v) => update({ hipFeel: v })} />
       </section>
 
       <RoutinePanel sessionId={sessionId} types={session.types} />
@@ -168,17 +180,34 @@ function CommitInput({ value, onCommit, label, placeholder }: { value: string; o
   );
 }
 
+/** Next program step for a session on `date`, from runs in earlier sessions. */
+async function suggestedStepFor(date: string): Promise<number> {
+  const sessions = await db.sessions.where('date').below(date).toArray();
+  const order = new Map(sessions.map((s) => [s.id!, s.date]));
+  const prev = (await db.runLogs.toArray()).filter((r) => order.has(r.sessionId)).sort((a, b) => order.get(a.sessionId)!.localeCompare(order.get(b.sessionId)!));
+  return suggestNextStep(prev, await db.runSteps.count());
+}
+
+async function newRunLog(sessionId: number, step: number) {
+  const s = await db.runSteps.get(step);
+  await db.runLogs.add({ sessionId, step, completed: true, symptoms: false, durationMin: s ? stepRunMin(s) : undefined });
+}
+
+async function ensureRunLog(sessionId: number, date: string) {
+  const step = await suggestedStepFor(date);
+  await db.transaction('rw', db.runLogs, db.runSteps, async () => {
+    if (!(await db.runLogs.where('sessionId').equals(sessionId).first())) await newRunLog(sessionId, step);
+  });
+}
+
+const numOrUndef = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')));
+
 /** Return-to-run: suggests the next workout from previous runs. */
 function RunPanel({ sessionId, date }: { sessionId: number; date: string }) {
   const steps = useLiveQuery(() => db.runSteps.orderBy('step').toArray());
   const log = useLiveQuery(() => db.runLogs.where('sessionId').equals(sessionId).first(), [sessionId]);
   // Previous runs = runs in sessions dated before this one.
-  const suggested = useLiveQuery(async () => {
-    const sessions = await db.sessions.where('date').below(date).toArray();
-    const order = new Map(sessions.map((s) => [s.id!, s.date]));
-    const prev = (await db.runLogs.toArray()).filter((r) => order.has(r.sessionId)).sort((a, b) => order.get(a.sessionId)!.localeCompare(order.get(b.sessionId)!));
-    return suggestNextStep(prev, 40);
-  }, [date]);
+  const suggested = useLiveQuery(() => suggestedStepFor(date), [date]);
   if (!steps || suggested === undefined) return null;
   const s = steps.find((x) => x.step === (log?.step ?? suggested));
 
@@ -190,7 +219,7 @@ function RunPanel({ sessionId, date }: { sessionId: number; date: string }) {
           <p>
             Suggested: <b>#{suggested}</b> — {s && stepLabel(s)} <span className="muted">(~{s && stepTotalMin(s)} min with 5′ walk each end)</span>
           </p>
-          <button className="primary" onClick={() => db.runLogs.add({ sessionId, step: suggested, completed: true, symptoms: false })}>
+          <button className="primary" onClick={() => newRunLog(sessionId, suggested)}>
             Log this run
           </button>
         </>
@@ -198,7 +227,16 @@ function RunPanel({ sessionId, date }: { sessionId: number; date: string }) {
         <div className="stack">
           <label>
             Workout
-            <select value={log.step} onChange={(e) => db.runLogs.update(log.id!, { step: Number(e.target.value) })}>
+            <select
+              value={log.step}
+              onChange={(e) => {
+                const step = Number(e.target.value);
+                const next = steps.find((x) => x.step === step);
+                // Keep duration in step with the workout unless it was edited by hand.
+                const wasDefault = !s || log.durationMin === undefined || log.durationMin === stepRunMin(s);
+                db.runLogs.update(log.id!, { step, ...(wasDefault && next ? { durationMin: stepRunMin(next) } : {}) });
+              }}
+            >
               {steps.map((x) => (
                 <option key={x.step} value={x.step}>
                   #{x.step} · Wk{x.week} · {stepLabel(x)}
@@ -213,6 +251,22 @@ function RunPanel({ sessionId, date }: { sessionId: number; date: string }) {
             </label>
             <label className="row gap-s">
               <input type="checkbox" checked={log.symptoms} onChange={(e) => db.runLogs.update(log.id!, { symptoms: e.target.checked })} /> Symptoms
+            </label>
+          </div>
+          {!log.completed && s && !s.continuousMin && (
+            <label>
+              Intervals done (of {s.reps})
+              <input type="number" inputMode="numeric" value={log.intervalsDone ?? ''} onChange={(e) => db.runLogs.update(log.id!, { intervalsDone: numOrUndef(e.target.value) })} />
+            </label>
+          )}
+          <div className="grid2">
+            <label>
+              Running time (min)
+              <input type="number" inputMode="decimal" value={log.durationMin ?? ''} onChange={(e) => db.runLogs.update(log.id!, { durationMin: numOrUndef(e.target.value) })} />
+            </label>
+            <label>
+              Distance (km)
+              <input type="number" inputMode="decimal" step="0.1" value={log.distanceKm ?? ''} onChange={(e) => db.runLogs.update(log.id!, { distanceKm: numOrUndef(e.target.value) })} placeholder="optional" />
             </label>
           </div>
           <label>

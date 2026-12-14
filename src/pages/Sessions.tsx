@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import type { HipFeel, SessionType } from '../db/types';
-import { HIP_FEEL, todayISO } from '../lib/data';
-import { FeelBadge, SESSION_TYPES, formatDate } from '../components/ui';
+import type { HipFeel, Session, SessionType } from '../db/types';
+import { HIP_FEEL, nextDayTarget, todayISO } from '../lib/data';
+import { FeelBadge, FeelPicker, SESSION_TYPES, formatDate } from '../components/ui';
 
 const typeLabel = (t: SessionType) => SESSION_TYPES.find((x) => x.value === t)?.label ?? t;
 
@@ -21,6 +22,7 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
 
   return (
     <div className="page">
+      <NextDayPrompt sessions={sessions} />
       <div className="row gap">
         {/* Default workout: physio routine is done before every workout. */}
         <button className="primary block" onClick={() => create(['physio', 'gym'])}>
@@ -52,6 +54,11 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
                 </div>
               </div>
               <div className="row gap-s small muted wrap">
+                {s.hipFeel && (
+                  <span>
+                    session <FeelBadge value={s.hipFeel} />
+                  </span>
+                )}
                 {es.length > 0 && <span>{es.length} exercises</span>}
                 {avg !== undefined && (
                   <span>
@@ -75,5 +82,33 @@ export function SessionsPage({ onOpen }: { onOpen: (id: number) => void }) {
         })}
       </ul>
     </div>
+  );
+}
+
+const DISMISS_KEY = 'hip-log:next-day-dismissed';
+
+/** Morning-after check: the most telling rehab signal, so it gets a one-tap prompt on the home screen. */
+function NextDayPrompt({ sessions }: { sessions: Session[] }) {
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) ?? undefined);
+  const target = nextDayTarget(sessions, todayISO(), dismissed);
+  if (!target.length) return null;
+  const date = target[0].date;
+  return (
+    <section className="card prompt">
+      <div className="row between">
+        <h3>How's your hip today?</h3>
+        <button
+          className="link small"
+          onClick={() => {
+            localStorage.setItem(DISMISS_KEY, date);
+            setDismissed(date);
+          }}
+        >
+          Not now
+        </button>
+      </div>
+      <p className="small muted">Next-day feel after {formatDate(date)}.</p>
+      <FeelPicker value={undefined} onChange={(v) => v && Promise.all(target.map((s) => db.sessions.update(s.id!, { hipFeelNextDay: v })))} />
+    </section>
   );
 }

@@ -16,16 +16,34 @@ export function parseRange(raw: string): Range {
   return { min, max };
 }
 
-/** "BW", "Band (red)", "16", "16–18 kg". Anything without a number counts as bodyweight. */
+const LB_RE = /\d\s*(lbs?|pds?|pounds?|#)|\b(lbs?|pds?|pounds?)\b/i;
+/** Band resistance words typed without "band" ("heavy", "x-heavy"). */
+const BAND_WORD_RE = /^(extra[\s-]?|x[\s-]?)?(light|medium|heavy)$/i;
+
+/**
+ * "BW", "Band (red)", "heavy", "16", "16–18 kg", "10pds", "40 lb".
+ * Numbers stay in the unit typed (lb or kg, kg by default). Anything without a number counts as bodyweight.
+ */
 export function parseLoad(raw: string): Load {
   const s = raw.trim();
-  if (/band/i.test(s)) {
+  if (/band/i.test(s) || BAND_WORD_RE.test(s)) {
     const band = s.replace(/band/i, '').replace(/[()]/g, '').trim();
     return { kind: 'band', band: band || undefined, raw: s };
   }
   const r = parseRange(s);
-  if (r.min !== undefined) return { kind: 'kg', ...r, raw: s };
+  if (r.min !== undefined) return { kind: LB_RE.test(s) ? 'lb' : 'kg', ...r, raw: s };
   return { kind: 'bw', raw: s };
+}
+
+export const LB_TO_KG = 0.45359237;
+
+/** Midpoint load in kg (lb converted); undefined for bodyweight, band or no number. */
+export function loadKg(l: Load): number | undefined {
+  const m = mid(l);
+  if (m === undefined) return undefined;
+  if (l.kind === 'kg') return m;
+  if (l.kind === 'lb') return Math.round(m * LB_TO_KG * 10) / 10;
+  return undefined;
 }
 
 /** "10", "8–12", "10 /side", "45 s /side", "30 s hold". */
