@@ -73,6 +73,9 @@ button.link.left { color: var(--fg); }
 .badge.muted { background: none; color: var(--fg-muted); border: 1px dashed var(--line); }
 .feel-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .feel { padding: 8px 2px; font-size: 0.78rem; border: 2px solid var(--feel); background: none; }
+.rpe-picker { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin-bottom: 4px; }
+.rpe { padding: 8px 0; font-size: 0.85rem; border: 2px solid var(--line); background: none; }
+.rpe.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .feel.on { background: var(--feel); color: #fff; font-weight: 600; }
 .checklist { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .draft { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; }

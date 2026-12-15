@@ -5,7 +5,7 @@ import type { Entry, Exercise, HipFeel, PainLocation, Routine, RoutineLog, Routi
 import { parseDose, parseLoad, parseRange } from '../lib/parse';
 import { formatEntry } from '../lib/data';
 import { stepLabel, stepRunMin, stepTotalMin, suggestNextStep } from '../lib/run';
-import { Chips, ExercisePicker, FeelBadge, FeelPicker, PAIN_LOCATIONS, SESSION_TYPES } from '../components/ui';
+import { Chips, ExercisePicker, FeelBadge, FeelPicker, PAIN_LOCATIONS, RpePicker, SESSION_TYPES } from '../components/ui';
 
 export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack: () => void }) {
   const session = useLiveQuery(() => db.sessions.get(sessionId), [sessionId]);
@@ -47,6 +47,8 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
         <h3>Hip feel this session</h3>
         <p className="small muted">One tap for the whole session. Rate single exercises only when one stands out.</p>
         <FeelPicker value={session.hipFeel} onChange={(v) => update({ hipFeel: v })} />
+        <div className="label">Perceived effort</div>
+        <RpePicker value={session.rpe} onChange={(v) => update({ rpe: v })} />
       </section>
 
       <RoutinePanel sessionId={sessionId} types={session.types} />

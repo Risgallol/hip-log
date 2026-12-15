@@ -23,6 +23,24 @@ export function FeelPicker({ value, onChange, compact }: { value?: HipFeel; onCh
   );
 }
 
+const RPE_LABELS: Record<number, string> = { 0: 'Rest', 1: 'Very easy', 2: 'Easy', 3: 'Moderate', 4: 'Somewhat hard', 5: 'Hard', 6: 'Hard', 7: 'Very hard', 8: 'Very hard', 9: 'Very very hard', 10: 'Maximal' };
+
+/** Borg CR10 effort, 0 to 10. Tap the selected one again to clear. */
+export function RpePicker({ value, onChange }: { value?: number; onChange: (v: number | undefined) => void }) {
+  return (
+    <div>
+      <div className="rpe-picker" role="radiogroup" aria-label="Perceived effort">
+        {Array.from({ length: 11 }, (_, n) => (
+          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? 'rpe on' : 'rpe'} onClick={() => onChange(value === n ? undefined : n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="small muted">{value === undefined ? '0 = rest, 10 = maximal' : `${value}: ${RPE_LABELS[value]}`}</div>
+    </div>
+  );
+}
+
 export function FeelBadge({ value }: { value?: HipFeel }) {
   if (!value) return <span className="badge muted">no feel</span>;
   return (
