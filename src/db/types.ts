@@ -42,7 +42,8 @@ export interface Range {
   max?: number;
 }
 
-export type LoadKind = 'kg' | 'bw' | 'band';
+/** 'lb' keeps the number as typed (pounds); use loadKg() for charts and volume. */
+export type LoadKind = 'kg' | 'lb' | 'bw' | 'band';
 
 export interface Load extends Range {
   kind: LoadKind;
@@ -64,6 +65,8 @@ export interface Session {
   date: string;
   types: SessionType[];
   notes?: string;
+  /** One-tap overall hip feel for the session: the primary outcome. Per-entry feel is optional detail. */
+  hipFeel?: HipFeel;
   /** Optional check the next day: often the more telling signal. */
   hipFeelNextDay?: HipFeel;
 }
@@ -140,6 +143,11 @@ export interface RunLog {
   /** Symptoms during or after: next suggestion goes back one workout. */
   symptoms: boolean;
   cadence?: number;
+  /** Actual running time in minutes, excluding the warm-up / cool-down walks. Pre-filled from the step. */
+  durationMin?: number;
+  /** Interval workouts stopped early: how many of the prescribed reps were done. */
+  intervalsDone?: number;
+  distanceKm?: number;
   hipFeel?: HipFeel;
   notes?: string;
 }

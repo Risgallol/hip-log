@@ -50,6 +50,7 @@ h3 { font-size: 1rem; margin: 0 0 0.5rem; }
 .gap { gap: 12px; } .gap-s { gap: 6px; } .wrap { flex-wrap: wrap; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .small { font-size: 0.85rem; } .muted { color: var(--fg-muted); } .block { display: block; width: 100%; }
 .warn { color: var(--warn); } .error { color: var(--danger); }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--fg-muted); }
@@ -93,3 +94,4 @@ button.link.left { color: var(--fg); }
 .dose-inputs input { padding: 6px 8px; font-size: 0.9rem; }
 .dose-inputs input:first-child { width: 72px; flex: none; }
 .card > .row.between > button { white-space: nowrap; flex: none; }
+.card.prompt { border-color: var(--accent); border-width: 2px; }

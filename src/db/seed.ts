@@ -338,6 +338,14 @@ async function migrateData(db: HipDB): Promise<void> {
     }
     await db.routines.add({ name: MORNING_ROUTINE_NAME, sessionType: 'morning', items });
   }
+
+  // 2026-12-14: loads typed in lb ("10pds", "40 lb") were stored as kg, and band
+  // words without "band" ("heavy") as bodyweight. Re-parse from the raw text.
+  // Only upgrades kg → lb and bw → band, so it is idempotent and never touches other data.
+  await db.entries.toCollection().modify((e) => {
+    const parsed = parseLoad(e.load.raw ?? '');
+    if ((e.load.kind === 'kg' && parsed.kind === 'lb') || (e.load.kind === 'bw' && parsed.kind === 'band')) e.load = parsed;
+  });
 }
 
 /** "2×8 each side" → {sets: "2", reps: "8 each side"}; "1 × 1 min" → {sets: "1", reps: "1 min"}. */

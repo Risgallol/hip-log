@@ -4,7 +4,7 @@ import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, 
 import { db } from '../db/db';
 import type { Exercise, HipFeel, WatchTag } from '../db/types';
 import { HIP_FEEL, formatEntry, holdTotalS, volumeKg } from '../lib/data';
-import { mid } from '../lib/parse';
+import { loadKg } from '../lib/parse';
 import { Chips, ExercisePicker, FeelBadge, WATCH_TAGS, formatDate } from '../components/ui';
 
 type Metric = 'load' | 'volume' | 'hold';
@@ -81,7 +81,7 @@ function ExerciseProgress(props: {
     key: i,
     date: formatDate(date),
     feel: e.hipFeel,
-    value: metric === 'load' ? (e.load.kind === 'kg' ? mid(e.load) : undefined) : metric === 'volume' ? volumeKg(e) : holdTotalS(e),
+    value: metric === 'load' ? loadKg(e.load) : metric === 'volume' ? volumeKg(e) : holdTotalS(e),
     variant: e.exerciseId !== ex.id ? nameOf(e.exerciseId) : '',
   }));
   const unit = metric === 'load' ? 'kg' : metric === 'volume' ? 'kg·reps' : 's';
