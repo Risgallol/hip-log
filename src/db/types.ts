@@ -67,8 +67,6 @@ export interface Session {
   notes?: string;
   /** One-tap overall hip feel for the session: the primary outcome. Per-entry feel is optional detail. */
   hipFeel?: HipFeel;
-  /** Session perceived effort, Borg CR10 (0 = rest, 10 = maximal). Separates "hard" from "hurt". */
-  rpe?: number;
   /** Optional check the next day: often the more telling signal. */
   hipFeelNextDay?: HipFeel;
 }
@@ -84,6 +82,8 @@ export interface Entry {
   dose: Dose;
   perSide: boolean;
   hipFeel?: HipFeel;
+  /** Perceived effort for this exercise, Borg CR10 (0 = rest, 10 = maximal). Separates "hard" from "hurt". */
+  rpe?: number;
   painLocation?: PainLocation[];
   notes?: string;
 }

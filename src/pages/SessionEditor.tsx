@@ -47,8 +47,6 @@ export function SessionEditor({ sessionId, onBack }: { sessionId: number; onBack
         <h3>Hip feel this session</h3>
         <p className="small muted">One tap for the whole session. Rate single exercises only when one stands out.</p>
         <FeelPicker value={session.hipFeel} onChange={(v) => update({ hipFeel: v })} />
-        <div className="label">Perceived effort</div>
-        <RpePicker value={session.rpe} onChange={(v) => update({ rpe: v })} />
       </section>
 
       <RoutinePanel sessionId={sessionId} types={session.types} />
@@ -296,6 +294,7 @@ interface Draft {
   dose: string;
   perSide: boolean;
   hipFeel?: HipFeel;
+  rpe?: number;
   painLocation: PainLocation[];
   notes: string;
 }
@@ -336,6 +335,7 @@ function EntriesPanel({ sessionId }: { sessionId: number }) {
       dose,
       perSide: draft.perSide || dosePerSide,
       hipFeel: draft.hipFeel,
+      rpe: draft.rpe,
       painLocation: draft.painLocation.length ? draft.painLocation : undefined,
       notes: draft.notes.trim() || undefined,
     };
@@ -354,6 +354,7 @@ function EntriesPanel({ sessionId }: { sessionId: number }) {
       dose: e.dose.raw,
       perSide: e.perSide,
       hipFeel: e.hipFeel,
+      rpe: e.rpe,
       painLocation: e.painLocation ?? [],
       notes: e.notes ?? '',
     });
@@ -371,6 +372,7 @@ function EntriesPanel({ sessionId }: { sessionId: number }) {
             </div>
             <div className="small muted">
               {formatEntry(e)}
+              {e.rpe !== undefined ? ` · RPE ${e.rpe}` : ''}
               {e.perSide && !/side/i.test(e.dose.raw) ? ' · per side' : ''}
               {e.painLocation?.length ? ` · ${e.painLocation.join(', ')}` : ''}
               {e.notes ? ` · ${e.notes}` : ''}
@@ -406,6 +408,8 @@ function EntriesPanel({ sessionId }: { sessionId: number }) {
           </label>
           <div className="label">Hip feel</div>
           <FeelPicker value={draft.hipFeel} onChange={(v) => setDraft({ ...draft, hipFeel: v })} />
+          <div className="label">Perceived effort</div>
+          <RpePicker value={draft.rpe} onChange={(v) => setDraft({ ...draft, rpe: v })} />
           <div className="label">Where (optional)</div>
           <Chips<PainLocation> options={[...PAIN_LOCATIONS]} value={draft.painLocation} onChange={(painLocation) => setDraft({ ...draft, painLocation })} />
           <input value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} placeholder="Notes" />
