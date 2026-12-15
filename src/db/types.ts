@@ -82,6 +82,8 @@ export interface Entry {
   dose: Dose;
   perSide: boolean;
   hipFeel?: HipFeel;
+  /** Perceived effort for this exercise, Borg CR10 (0 = rest, 10 = maximal). Separates "hard" from "hurt". */
+  rpe?: number;
   painLocation?: PainLocation[];
   notes?: string;
 }

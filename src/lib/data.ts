@@ -84,7 +84,7 @@ export async function exportEntriesCSV(db: HipDB): Promise<string> {
   const [entries, sessions, exercises] = await Promise.all([db.entries.toArray(), db.sessions.toArray(), db.exercises.toArray()]);
   const sById = new Map(sessions.map((s) => [s.id!, s] as [number, Session]));
   const exById = new Map(exercises.map((x) => [x.id!, x]));
-  const header = ['date', 'session_types', 'exercise', 'parent_exercise', 'load_raw', 'load_kind', 'load_min', 'load_max', 'kg_min', 'kg_max', 'sets_raw', 'sets_min', 'sets_max', 'dose_raw', 'reps_min', 'reps_max', 'hold_s', 'per_side', 'hip_feel', 'hip_feel_label', 'pain_location', 'session_hip_feel', 'next_day_feel', 'notes'];
+  const header = ['date', 'session_types', 'exercise', 'parent_exercise', 'load_raw', 'load_kind', 'load_min', 'load_max', 'kg_min', 'kg_max', 'sets_raw', 'sets_min', 'sets_max', 'dose_raw', 'reps_min', 'reps_max', 'hold_s', 'per_side', 'hip_feel', 'hip_feel_label', 'rpe', 'pain_location', 'session_hip_feel', 'next_day_feel', 'notes'];
   const toKg = (v: number | undefined, kind: string) => (v === undefined ? undefined : kind === 'kg' ? v : kind === 'lb' ? Math.round(v * LB_TO_KG * 10) / 10 : undefined);
   const esc = (v: unknown) => {
     const s = v === undefined || v === null ? '' : String(v);
@@ -96,7 +96,7 @@ export async function exportEntriesCSV(db: HipDB): Promise<string> {
     .map(({ e, s }) => {
       const ex = exById.get(e.exerciseId);
       const parent = ex?.variantOf ? exById.get(ex.variantOf) : undefined;
-      return [s?.date, s?.types.join('+'), ex?.name, parent?.name, e.load.raw, e.load.kind, e.load.min, e.load.max, toKg(e.load.min, e.load.kind), toKg(e.load.max, e.load.kind), e.sets.raw, e.sets.min, e.sets.max, e.dose.raw, e.dose.min, e.dose.max, e.dose.holdS, e.perSide, e.hipFeel, e.hipFeel ? HIP_FEEL[e.hipFeel].label : '', e.painLocation?.join('+'), s?.hipFeel, s?.hipFeelNextDay, e.notes]
+      return [s?.date, s?.types.join('+'), ex?.name, parent?.name, e.load.raw, e.load.kind, e.load.min, e.load.max, toKg(e.load.min, e.load.kind), toKg(e.load.max, e.load.kind), e.sets.raw, e.sets.min, e.sets.max, e.dose.raw, e.dose.min, e.dose.max, e.dose.holdS, e.perSide, e.hipFeel, e.hipFeel ? HIP_FEEL[e.hipFeel].label : '', e.rpe, e.painLocation?.join('+'), s?.hipFeel, s?.hipFeelNextDay, e.notes]
         .map(esc)
         .join(',');
     });
