@@ -4,7 +4,7 @@
 export type HipFeel = 1 | 2 | 3 | 4 | 5;
 
 /** A session can be several of these at once (e.g. physio routine + gym + run). */
-export type SessionType = 'morning' | 'physio' | 'gym' | 'run' | 'bike' | 'swim' | 'yoga' | 'other';
+export type SessionType = 'morning' | 'physio' | 'plyo' | 'gym' | 'run' | 'bike' | 'swim' | 'yoga' | 'other';
 
 /** Movements to keep an eye on with cam FAI / labral tear. */
 export type WatchTag = 'deep-flexion' | 'flexion-ir' | 'end-range';

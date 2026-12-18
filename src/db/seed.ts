@@ -22,6 +22,7 @@ export const CATEGORIES = [
   'Ankle dorsiflexion',
   'Foot',
   'Joint mobilization',
+  'Plyometrics',
 ] as const;
 type Cat = (typeof CATEGORIES)[number];
 
@@ -282,6 +283,17 @@ const MORNING_ITEMS = [
   'Hip hike — feet on wall', // "feet on wall hip up and down"
 ];
 
+export const PLYO_ROUTINE_NAME = 'Plyo 1';
+
+/** McGill sport med clinic "plyo 1" sheet (Dec 2026), plus skater jumps (Augustin). */
+const PLYO: Array<ExSeed & { dose: string }> = [
+  { name: 'Single-leg drop jump', cats: ['Plyometrics'], equip: ['Box / block'], dose: '3×6', cues: 'One leg on a step, bend knee slightly, drop to the ground; land with knee slightly bent' },
+  { name: 'Jump to box', cats: ['Plyometrics'], equip: ['Box / block'], perSide: false, dose: '3×6', cues: 'Feet shoulder width, slight countermovement, arms assist; land on box, step down. Start 15 cm, raise over time' },
+  { name: 'Side-to-side single-leg hop', cats: ['Plyometrics', 'Abduction'], dose: '3×8', cues: 'On one leg, bounce side to side; knee, hip and torso stable' },
+  { name: 'Single-leg hops', cats: ['Plyometrics'], dose: '3×8', cues: 'On one leg, bounce in place; knee, hip and torso stable' },
+  { name: 'Skater jump', cats: ['Plyometrics', 'Abduction'], dose: '', cues: 'Hop sideways from one leg to the other, alternating legs' },
+];
+
 /**
  * Idempotent data changes for databases seeded by an earlier version.
  * Each step checks before writing, so it can run on every start.
@@ -337,6 +349,30 @@ async function migrateData(db: HipDB): Promise<void> {
       if (ex) items.push({ exerciseId: ex.id!, dose: '', cues: ex.cues });
     }
     await db.routines.add({ name: MORNING_ROUTINE_NAME, sessionType: 'morning', items });
+  }
+
+  // Plyo section (added 2026-12-18): category, exercises and routine.
+  if (!(await db.routines.where('name').equals(PLYO_ROUTINE_NAME).first())) {
+    if (!(await db.categories.where('name').equals('Plyometrics').first())) await db.categories.add({ name: 'Plyometrics' });
+    const cats = new Map((await db.categories.toArray()).map((c) => [c.name, c.id!]));
+    const equip = new Map((await db.equipment.toArray()).map((e) => [e.name, e.id!]));
+    const items: RoutineItem[] = [];
+    for (const s of PLYO) {
+      let ex = await db.exercises.where('name').equals(s.name).first();
+      if (!ex) {
+        ex = {
+          name: s.name,
+          categoryIds: (s.cats ?? []).map((c) => cats.get(c)).filter((x): x is number => x !== undefined),
+          equipmentIds: (s.equip ?? []).map((e) => equip.get(e)).filter((x): x is number => x !== undefined),
+          perSide: s.perSide ?? true,
+          watchTags: s.tags ?? [],
+          cues: s.cues,
+        };
+        ex.id = (await db.exercises.add(ex)) as number;
+      }
+      items.push({ exerciseId: ex.id!, dose: s.dose, cues: s.cues, ...splitDose(s.dose) });
+    }
+    await db.routines.add({ name: PLYO_ROUTINE_NAME, sessionType: 'plyo', items });
   }
 
   // 2026-12-14: loads typed in lb ("10pds", "40 lb") were stored as kg, and band
