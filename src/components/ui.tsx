@@ -95,6 +95,7 @@ export function ExercisePicker({ exercises, text, onText, placeholder }: { exerc
 export const SESSION_TYPES = [
   { value: 'morning', label: 'Morning routine' },
   { value: 'physio', label: 'Physio routine' },
+  { value: 'plyo', label: 'Plyo' },
   { value: 'gym', label: 'Gym' },
   { value: 'run', label: 'Run' },
   { value: 'bike', label: 'Bike' },
